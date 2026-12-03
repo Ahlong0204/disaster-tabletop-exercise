@@ -407,6 +407,9 @@ def render_responses():
 def render_feedback():
     """④ 피드백: 항목별 단계, 빠진 요소, 꼬리 질문, 놓친 사항 3가지, 추가 토의 질문."""
     st.warning("참고용 피드백입니다. AI가 만든 결과이므로 그대로 믿지 말고 토의의 출발점으로 쓰세요.")
+    # 점검 기준 파일의 status 가 draft 인 동안에는 초안임을 알린다
+    if load_criteria(st.session_state.inputs["disaster"]).get("status") == "draft":
+        st.caption("※ 점검 기준은 전문가 검토 전 초안입니다.")
     if st.button("피드백 받기" if "feedback" not in st.session_state else "다시 받기"):
         try:
             with st.spinner("피드백을 만드는 중입니다... (최대 1~2분)"):
