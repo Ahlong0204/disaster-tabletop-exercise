@@ -1,0 +1,16 @@
+# API 키가 들어 있는 파일은 절대 올리지 않는다
+.env
+
+# 가상환경
+.venv/
+
+# 파이썬 임시 파일
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 상황도 확인용으로 만든 그림
+situation_map.png
+
+# 개인 설정 폴더
+.claude/
