@@ -3,6 +3,29 @@
 재난대응 **도상훈련**(지도와 상황을 놓고 말과 글로 하는 훈련)을 혼자서도 처음부터 끝까지 해 볼 수 있게 돕는 웹 프로그램입니다.
 2026 '말하는 대로, 바이브 코딩 페스타' 출품작입니다. 서비스 배포 주소: **Local** (내 컴퓨터에서 실행)
 
+## 빠르게 둘러보기 (API 키 필요 없음)
+
+**모의 모드**는 AI를 부르지 않고 미리 만든 예시를 보여 주는 방식입니다. 키 없이 4단계 흐름을 볼 수 있습니다.
+Python 3.11 이상을 설치하고 이 저장소를 내려받은 뒤, 프로젝트 폴더에서 PowerShell로 실행합니다.
+
+처음 설치할 때만 (이미 `.env`가 있으면 복사 명령이 덮어쓰므로 건너뜁니다):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+notepad .env
+```
+
+열린 메모장에서 `MOCK_LLM=0`을 `MOCK_LLM=1`로 바꾸고 **저장한 뒤** 실행합니다.
+
+```powershell
+.\.venv\Scripts\streamlit.exe run app.py
+```
+
+- 시연 순서는 아래 [시연 순서](#시연-순서)를 따르세요. 모의 모드는 결과가 고정되어 있어, 대응안에 따른 단계 차이는 실제 AI에서 확인할 수 있습니다.
+- 실제 AI로 쓰려면 아래 [설정](#설정-env)을 보세요.
+
 ## 어떤 문제를 푸는가
 
 - 훈련 시나리오가 현장의 애로사항과 동떨어져 있고, 만드는 데 시간이 걸립니다.
@@ -21,23 +44,9 @@
 
 ## 설치와 실행 (Windows PowerShell)
 
+설치와 실행 명령은 위 [빠르게 둘러보기](#빠르게-둘러보기-api-키-필요-없음)에 있습니다. 실제 AI를 쓸 때는 `.env`의 값만 아래 [설정](#설정-env)처럼 채우면 됩니다.
+
 필요한 것: **Python 3.11 이상** (개발·확인 환경: Windows 10, Python 3.14), 인터넷 연결
-
-```powershell
-# 1. 내려받은 프로젝트 폴더에서 가상환경 만들기
-python -m venv .venv
-
-# 2. 패키지 설치
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# 3. 설정 파일 만들기
-Copy-Item .env.example .env
-
-# 4. .env 를 열어 값 채우기 (아래 '설정' 참고)
-
-# 5. 실행
-.\.venv\Scripts\streamlit.exe run app.py
-```
 
 브라우저가 열리지 않으면 `http://localhost:8501` 에 접속합니다. 처음 실행할 때 이메일을 물으면 Enter를 누르면 됩니다. 끝낼 때는 터미널에서 `Ctrl+C`를 누릅니다.
 
@@ -53,6 +62,7 @@ MOCK_LLM=1
 
 AI를 부르지 않고 미리 만든 예시를 보여 줍니다. 화면에 "🧪 모의 모드"가 표시됩니다.
 **입력이나 대응안과 상관없이 같은 결과**가 나오므로 흐름 확인용입니다.
+실제 AI를 켜면 입력한 애로사항과 대응안에 따라 결과가 달라집니다.
 
 ### 실제 AI 사용 (Google Gemini)
 
