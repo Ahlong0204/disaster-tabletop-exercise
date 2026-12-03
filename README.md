@@ -1,6 +1,6 @@
 # 도상훈련 지원 프로그램
 
-재난대응 **도상훈련**(지도와 상황을 놓고 말과 글로 하는 훈련)을 혼자서도 처음부터 끝까지 해 볼 수 있게 돕는 웹 프로그램입니다.
+재난대응 **도상훈련**(지도와 상황을 놓고 말과 글로 하는 훈련)을 혼자서도 처음부터 끝까지 해 볼 수 있게 돕는 웹 프로그램입니다. 첫 재난 유형으로 산불을 구현했습니다.
 2026 '말하는 대로, 바이브 코딩 페스타' 출품작입니다. 서비스 배포 주소: **Local** (내 컴퓨터에서 실행)
 
 ## 빠르게 둘러보기 (API 키 필요 없음)
@@ -41,6 +41,29 @@ notepad .env
 | ④ 피드백 | 항목별 구체성 단계(1 원론 / 2 보통 / 3 구체), 빠진 요소, 꼬리 질문, 놓친 사항 |
 
 **단계 판정 방식:** AI는 "어떤 요소를 썼는지"만 고르고, 1·2·3단계는 [criteria/wildfire.json](criteria/wildfire.json)의 규칙으로 프로그램이 정합니다.
+
+## 화면 미리 보기
+
+실제 AI(Google Gemini)로 실행한 화면입니다. 지명·시각·숫자는 모두 가상이며, AI 결과는 실행할 때마다 달라집니다. 그림을 누르면 크게 볼 수 있습니다.
+
+| ① 입력 | ② 시나리오 |
+|---|---|
+| <a href="docs/screenshots/01_input.png"><img src="docs/screenshots/01_input.png" alt="입력 화면" width="400"></a> | <a href="docs/screenshots/02_scenario.png"><img src="docs/screenshots/02_scenario.png" alt="시나리오 화면" width="400"></a> |
+| 매뉴얼을 올려 기관별 역할 표를 확정하고 애로사항을 입력합니다. | 기상 조건 카드, 상황 설명, 토의 질문이 만들어집니다. |
+
+| ② 가상 상황도 | ③ 대응안 입력 |
+|---|---|
+| <a href="docs/screenshots/03_map.png"><img src="docs/screenshots/03_map.png" alt="가상 상황도" width="400"></a> | <a href="docs/screenshots/04_response.png"><img src="docs/screenshots/04_response.png" alt="대응안 입력 화면" width="400"></a> |
+| 시나리오의 좌표로 프로그램이 그린 약식 상황도입니다. | 점검 항목별 칸마다 누가·어디·언제·대안 힌트가 보입니다. |
+
+### 구체성 판정 비교
+
+같은 항목(W08 통제와 교통 관리)에 원론적인 답과 구체적인 답을 넣은 결과입니다.
+
+| 원론 답변 → 1단계 | 구체 답변 → 3단계 |
+|---|---|
+| <a href="docs/screenshots/05_feedback_level1.png"><img src="docs/screenshots/05_feedback_level1.png" alt="1단계 피드백 화면" width="400"></a> | <a href="docs/screenshots/06_feedback_level3.png"><img src="docs/screenshots/06_feedback_level3.png" alt="3단계 피드백 화면" width="400"></a> |
+| "경찰에 협조를 요청해 통제하고 교통을 관리한다." — 빠진 요소와 꼬리 질문을 알려 줍니다. | 통제 구역, 결정 주체, 시점, 수행 주체, 대안을 모두 쓴 답입니다. |
 
 ## 설치와 실행 (Windows PowerShell)
 

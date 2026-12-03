@@ -82,3 +82,24 @@ def test_장소만_쓰면_충족이고_경로는_보완사항(monkeypatch):
     fake["items"][0]["met_elements"] = met + ["W03-E7"]  # 경로까지 쓰면 보완 사항 없음
     res = fb.generate_feedback(INPUTS, _MOCK_SCENARIO, "소방서", {"W03": "글"})
     assert res["extra_points"] == []
+
+
+def test_항목_평가가_빠지면_한번_더_묻는다(monkeypatch):
+    answers = [{"items": []}, {"items": [{"id": "W01", "met_elements": ["W01-E1"]}]}]
+    calls = []
+
+    def fake(*a, **k):
+        calls.append(1)
+        return json.dumps(answers[len(calls) - 1])
+
+    monkeypatch.setattr(fb, "call_llm", fake)
+    res = fb.generate_feedback(INPUTS, _MOCK_SCENARIO, "소방서", {"W01": "글"})
+    assert len(calls) == 2
+    assert res["items"][0]["met"] == ["전파 대상"]
+
+
+def test_번호에_이름이_붙어_와도_알아본다(monkeypatch):
+    fake = {"items": [{"id": "W01 상황 전파", "met_elements": ["W01-E1", "W01-E2"]}]}
+    monkeypatch.setattr(fb, "call_llm", lambda *a, **k: json.dumps(fake, ensure_ascii=False))
+    res = fb.generate_feedback(INPUTS, _MOCK_SCENARIO, "소방서", {"W01": "글"})
+    assert res["items"][0]["level"] == 2

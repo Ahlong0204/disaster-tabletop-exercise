@@ -8,6 +8,7 @@ import re
 
 import numpy as np
 from matplotlib import font_manager
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Circle, Ellipse, Patch, Polygon, Rectangle
@@ -96,7 +97,7 @@ def valid_hills(m):
             if _place(h) and _num(h.get("height_m"), 1, 3000) and _num(h.get("r"), 1, 100)][:5]
 
 
-def _draw_contours(ax, hills, label, write):
+def _draw_contours(ax, hills, label, tag, marks):
     """봉우리를 중심으로 약식 등고선을 그린다 (실제 측량이 아닌 모양 표현)."""
     grid = np.linspace(0, 100, 201)
     gx, gy = np.meshgrid(grid, grid)
@@ -112,8 +113,9 @@ def _draw_contours(ax, hills, label, write):
         ax.clabel(lines, fmt="%d", fontsize=7)
     for i, h in enumerate(hills, 1):
         ax.plot(h["x"], h["y"], marker="^", markersize=6, color="#5d4037", zorder=5)
-        write(h["x"], h["y"] + 2.2, label(f"{short_name(h['name'])} {h['height_m']}m", f"H{i} {h['height_m']}m"),
-              size=7.5, ha="center", color="#5d4037")
+        marks.append(_box(h["x"], h["y"], 1.2))
+        tag(_around(h["x"], h["y"]), label(f"{short_name(h['name'])} {h['height_m']}m", f"H{i} {h['height_m']}m"),
+            size=7.5, color="#5d4037")
 
 
 def _draw_compass(ax, cx, cy, text_style):
@@ -200,6 +202,66 @@ def place_labels(map_data):
     return rows
 
 
+# ---- 이름표 자리 잡기 ----
+def _around(x, y):
+    """표시(x, y) 주변에서 이름표를 놓아 볼 자리들: (x, y, 가로 맞춤). 앞에 있을수록 우선."""
+    spots = [(0, 3.2, "center"), (0, -4.8, "center"), (3, -0.9, "left"), (-3, -0.9, "right"),
+             (2, 3.2, "left"), (-2, 3.2, "right"), (2, -4.8, "left"), (-2, -4.8, "right"),
+             (0, 7, "center"), (0, -8.6, "center"), (5, 6, "left"), (-5, 6, "right"),
+             (5, -8, "left"), (-5, -8, "right"), (0, 10.8, "center"), (0, -12.4, "center")]
+    return [(x + dx, y + dy, ha) for dx, dy, ha in spots]
+
+
+def _along(points):
+    """도로 이름을 놓아 볼 자리들: 각 구간의 가운데와 4분의 1, 4분의 3 지점의 아래·위·옆."""
+    spots = []
+    for share in (0.5, 0.75, 0.25, 0.9, 0.1):
+        for a, b in zip(points, points[1:]):
+            x = a["x"] + (b["x"] - a["x"]) * share
+            y = a["y"] + (b["y"] - a["y"]) * share
+            spots += [(x, y - 3.5, "center"), (x, y + 2, "center"), (x + 2.5, y - 1, "left"), (x - 2.5, y - 1, "right")]
+    return spots
+
+
+def _overlap(a, b):
+    """두 네모(x0, y0, x1, y1)가 겹치는 넓이."""
+    return max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+
+
+def _box(x, y, half):
+    return (x - half, y - half, x + half, y + half)
+
+
+def place_tags(fig, ax, tags, taken):
+    """이름표를 하나씩, 이미 자리 잡은 것과 가장 덜 겹치는 곳에 놓는다. 놓인 네모 목록을 돌려준다.
+
+    tags  : [(놓아 볼 자리들, 글, 글 모양)]
+    taken : 표시·방위표처럼 가리면 안 되는 네모 목록
+    """
+    renderer = FigureCanvasAgg(fig).get_renderer()
+    ax.apply_aspect()
+    taken = list(taken)
+    placed = []
+    for spots, text, style in tags:
+        best = None
+        for x, y, ha in spots:
+            item = ax.text(x, y, text, ha=ha, **style)
+            bb = item.get_window_extent(renderer).transformed(ax.transData.inverted())
+            item.remove()
+            box = (bb.x0 - 0.6, bb.y0 - 0.5, bb.x1 + 0.6, bb.y1 + 0.5)  # 흰 바탕 여백
+            outside = (box[2] - box[0]) * (box[3] - box[1]) - _overlap(box, (0, 0, 100, 100))
+            cost = outside * 10 + sum(_overlap(box, other) for other in taken)
+            if best is None or cost < best[0]:
+                best = (cost, x, y, ha, box)
+            if cost < 1e-6:
+                break
+        _, x, y, ha, box = best
+        ax.text(x, y, text, ha=ha, clip_on=True, **style)
+        taken.append(box)
+        placed.append(box)
+    return placed
+
+
 # ---- 그리기 ----
 def draw_situation_map(map_data, wind_speed=None):
     """상황도를 그려 (matplotlib Figure, 기본 예시를 썼는지) 를 돌려준다.
@@ -225,6 +287,14 @@ def draw_situation_map(map_data, wind_speed=None):
         ax.text(x, y, s, fontsize=size, zorder=8, clip_on=True,
                 bbox={"facecolor": "white", "alpha": 0.75, "edgecolor": "none", "pad": 1}, **text_style, **kw)
 
+    tags = []   # 나중에 자리를 정할 이름표
+    marks = []  # 이름표가 가리면 안 되는 표시들
+
+    def tag(spots, s, size=8.5, **kw):
+        style = {"fontsize": size, "zorder": 8,
+                 "bbox": {"facecolor": "white", "alpha": 0.75, "edgecolor": "none", "pad": 1}, **text_style, **kw}
+        tags.append((spots, s, style))
+
     # 격자 배경
     ax.set_xlim(0, 100)
     ax.set_ylim(0, 100)
@@ -238,17 +308,15 @@ def draw_situation_map(map_data, wind_speed=None):
 
     # 등고선 (맨 아래에 연하게)
     hills = valid_hills(m)
+    hill_tags = []
     if hills:
-        _draw_contours(ax, hills, label, write)
+        _draw_contours(ax, hills, label, lambda *a, **k: hill_tags.append((a, k)), marks)
 
     # 도로
     for i, r in enumerate(m["roads"], 1):
         xs = [p["x"] for p in r["points"]]
         ys = [p["y"] for p in r["points"]]
         ax.plot(xs, ys, color="#6b6b6b", linewidth=4, solid_capstyle="round", zorder=2)
-        # 도로 이름은 첫 구간 가운데에 쓴다
-        write((xs[0] + xs[1]) / 2, (ys[0] + ys[1]) / 2 - 3.5, label(short_name(r["name"]), f"R{i}"),
-              size=8, ha="center", color="#333333")
 
     # 확산 예상 범위 (반투명 타원)
     fire = m["fire_area"]
@@ -269,16 +337,24 @@ def draw_situation_map(map_data, wind_speed=None):
     ax.plot(ig["x"], ig["y"], marker="*", markersize=17, color="#b71c1c", markeredgecolor="white", zorder=6)
 
     # 마을, 취약 시설, 집결지
+    marks.append(_box(ig["x"], ig["y"], 2))
     for i, v in enumerate(m["villages"], 1):
         ax.plot(v["x"], v["y"], marker="s", markersize=12, color="#1565c0", zorder=6)
-        write(v["x"], v["y"] + 3.2,
-              label(f"{short_name(v['name'])} (주민 {v['residents']}명)", f"V{i} ({v['residents']})"), ha="center")
+        marks.append(_box(v["x"], v["y"], 1.8))
+        tag(_around(v["x"], v["y"]),
+            label(f"{short_name(v['name'])} (주민 {v['residents']}명)", f"V{i} ({v['residents']})"))
     for i, f in enumerate(m["facilities"], 1):
         ax.plot(f["x"], f["y"], marker="P", markersize=12, color="#8e24aa", zorder=6)
-        write(f["x"], f["y"] - 4.8, label(short_name(f["name"]), f"F{i}"), ha="center")
+        marks.append(_box(f["x"], f["y"], 1.8))
+        tag(_around(f["x"], f["y"]), label(short_name(f["name"]), f"F{i}"))
     s = m["staging"]
     ax.plot(s["x"], s["y"], marker="^", markersize=13, color="#2e7d32", zorder=6)
-    write(s["x"], s["y"] + 3.2, label(short_name(s["name"]), "S"), ha="center")
+    marks.append(_box(s["x"], s["y"], 1.9))
+    tag(_around(s["x"], s["y"]), label(short_name(s["name"]), "S"))
+    for args, kwargs in hill_tags:
+        tag(*args, **kwargs)
+    for i, r in enumerate(m["roads"], 1):
+        tag(_along(r["points"]), label(short_name(r["name"]), f"R{i}"), size=8, color="#333333")
 
     # 풍향 화살표: 바람이 '가는 쪽'을 가리킨다 (오른쪽 위)
     wind_from = m["wind"]["direction_deg"]
@@ -298,6 +374,12 @@ def draw_situation_map(map_data, wind_speed=None):
     write(3, 40, label(f"확산 방위각 {spread_deg}°", f"Spread {spread_deg}deg"), size=8.5, color="#e65100")
     if used_default:
         write(50, 96, label("기본 예시 지도", "DEFAULT SAMPLE MAP"), size=10, ha="center", color="#b71c1c")
+
+    # 방위표, 풍향, 축척 자리를 피해 이름표를 놓는다
+    marks += [(2, 13, 27, 37), (2, 38, 32, 43), (73, 72, 100, 96), (0, 93, 9, 100)]
+    if _num(m.get("meters_per_unit"), 1, 1000):
+        marks.append((1, 1, 36, 10))
+    fig.label_boxes = place_tags(fig, ax, tags, marks)  # 테스트에서 겹침을 확인할 수 있게 남긴다
 
     # 범례와 안내 문구 (지도 아래)
     names = [("발화 지점", "Ignition"), ("현재 화선", "Fire"), ("확산 예상 범위", "Spread"), ("마을", "Village"),

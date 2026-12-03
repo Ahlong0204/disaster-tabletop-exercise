@@ -71,6 +71,19 @@ def _role_check_text(data, role, roles):
     return f"역할 부합 여부({role}): {verdict}" + (f" — {comment}" if comment else "")
 
 
+def _items_by_id(data):
+    """AI 답의 items 를 {점검 항목 번호: 평가} 로 바꾼다.
+
+    번호가 "W08 통제와 교통 관리"처럼 이름까지 붙어 와도 앞의 번호만 쓴다.
+    """
+    raw = data.get("items")
+    result = {}
+    for x in raw if isinstance(raw, list) else []:
+        if isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"].split():
+            result[x["id"].split()[0].rstrip(".:")] = x
+    return result
+
+
 def generate_feedback(inputs, scenario, role, responses, roles=None):
     """피드백 결과(dict)를 만든다.
 
@@ -98,15 +111,14 @@ def generate_feedback(inputs, scenario, role, responses, roles=None):
         ],
         roles,
     )
-    data = _ask_ai(system, user)
-    raw = data.get("items")
-    ai_items = {
-        x["id"]: x
-        for x in (raw if isinstance(raw, list) else [])
-        if isinstance(x, dict) and isinstance(x.get("id"), str)
-    }
-    # AI 답에 항목이 하나도 없으면, 전부 1단계로 잘못 보여 주지 말고 오류로 알린다
-    if not any(c["id"] in ai_items for c in answered):
+    # 항목별 평가가 빠진 답이 가끔 오므로, 그때는 한 번 더 묻는다
+    for _ in range(2):
+        data = _ask_ai(system, user)
+        ai_items = _items_by_id(data)
+        if any(c["id"] in ai_items for c in answered):
+            break
+    else:
+        # 그래도 없으면 전부 1단계로 잘못 보여 주지 말고 오류로 알린다
         raise LLMError("AI가 점검 항목별 평가를 돌려주지 않았습니다. 다시 시도해 주세요.")
 
     items = []
