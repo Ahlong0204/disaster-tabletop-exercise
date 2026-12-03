@@ -52,6 +52,28 @@ def show_unexpected_error():
     st.error("예상하지 못한 문제가 생겼습니다. 다시 시도해 주세요. 계속되면 터미널의 오류 내용을 확인해 주세요.")
 
 
+# 여러 개 선택 칸은 하나를 골라도 목록이 열린 채로 남는다(Streamlit에 닫는 설정이 없음).
+# 그래서 항목을 고르면(마우스 클릭이나 Enter) 입력칸에서 커서를 빼서 목록을 접는 작은 스크립트를 넣는다.
+# 이 스크립트가 동작하지 않아도 선택 기능은 그대로이다.
+CLOSE_DROPDOWN_JS = """
+<script>
+if (!window.closeDropdownInstalled) {
+  window.closeDropdownInstalled = true;
+  const closeAfterPick = () => setTimeout(() => {
+    const el = document.activeElement;
+    if (el && el.closest('[data-testid="stMultiSelect"]')) el.blur();
+  }, 100);
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[role="option"]')) closeAfterPick();
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') closeAfterPick();
+  }, true);
+}
+</script>
+"""
+
+
 def agency_options():
     """참여 기관 선택 목록: 기본 목록 + 매뉴얼에서 찾은 기관."""
     extra = [n for n in st.session_state.get("roles_draft", {}) if n not in AGENCIES]
@@ -191,6 +213,7 @@ def render_input_form():
     """① 입력 화면: 입력칸을 그리고, 값을 inputs 에 다시 저장한다."""
     data = st.session_state.inputs
     st.caption("※ 참여 기관과 애로사항 목록은 임시 초안입니다 (전문가 검토 필요).")
+    st.html(CLOSE_DROPDOWN_JS, unsafe_allow_javascript=True)
 
     # 입력칸마다 고정 이름(key)을 준다. 다른 단계에 갔다 오면 칸이 사라지므로,
     # 칸의 값이 없을 때만 저장해 둔 값(inputs)에서 다시 채운다.
